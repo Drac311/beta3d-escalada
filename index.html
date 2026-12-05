@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Beta3D · Tu bloque de escalada en 3D, paso a paso</title>
+  <meta name="description" content="Sube fotos de un bloque o travesía, elige el color de las presas y Beta3D lo convierte en un modelo 3D con un escalador que te enseña el beta paso a paso." />
+  <meta name="theme-color" content="#0e1013" />
+  <meta property="og:title" content="Beta3D · Tu bloque de escalada en 3D, paso a paso" />
+  <meta property="og:description" content="Fotos → presas → muro 3D → beta animado adaptado a tu altura." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#app">Saltar al editor</a>
+
+  <header class="topbar">
+    <button class="brand" type="button" data-action="home" aria-label="Beta3D, volver al inicio">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M4 27 13 6l5 10 3-5 7 16Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" />
+        <circle cx="13" cy="6" r="2.6" fill="var(--accent)" />
+        <circle cx="21" cy="11" r="2" fill="var(--accent)" />
+      </svg>
+      <span>Beta<b>3D</b></span>
+    </button>
+
+    <nav class="stepper" aria-label="Pasos">
+      <ol>
+        <li><button type="button" data-goto="photos" aria-current="step"><span class="num">1</span><span class="lbl">Fotos</span></button></li>
+        <li><button type="button" data-goto="holds" disabled><span class="num">2</span><span class="lbl">Presas</span></button></li>
+        <li><button type="button" data-goto="wall" disabled><span class="num">3</span><span class="lbl">Muro</span></button></li>
+        <li><button type="button" data-goto="beta" disabled><span class="num">4</span><span class="lbl">Beta 3D</span></button></li>
+      </ol>
+    </nav>
+
+    <div class="top-actions">
+      <button class="icon-btn" type="button" data-action="help" aria-label="Cómo funciona" title="Cómo funciona">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2" /><path d="M9.6 9.3a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.9-1.1 1.6v.6" /><circle cx="12" cy="16.9" r=".6" fill="currentColor" /></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ======================= LANDING ======================= -->
+  <section id="landing" class="landing">
+    <div class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">Bloque · Travesía · Rocódromo</p>
+        <h1>Convierte la foto de tu bloque en un <span class="hl">beta 3D</span> paso a paso</h1>
+        <p class="lead">Sube una o varias fotos, elige el color de las presas y Beta3D reconstruye el muro en 3D. Un escalador virtual con tu altura y envergadura te enseña cada movimiento: manos, pies, cruces y lanzamientos.</p>
+        <div class="hero-cta">
+          <label class="btn btn-primary btn-lg" for="fileInputHero">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5" /><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" /></svg>
+            Subir fotos del bloque
+          </label>
+          <input id="fileInputHero" class="visually-hidden" type="file" accept="image/*" multiple />
+          <button class="btn btn-ghost btn-lg" type="button" data-action="demo">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5Z" /></svg>
+            Probar con un ejemplo
+          </button>
+        </div>
+        <p class="privacy-note">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5.5c0 4.2 2.9 8 7 9.5 4.1-1.5 7-5.3 7-9.5V6Z" /></svg>
+          Todo se procesa en tu navegador. Tus fotos no se suben a ningún servidor.
+        </p>
+      </div>
+      <div class="hero-visual" aria-hidden="true">
+        <div class="hero-card">
+          <div class="hero-card-photo">
+            <span class="hold h1"></span><span class="hold h2"></span><span class="hold h3"></span><span class="hold h4"></span><span class="hold h5"></span><span class="hold h6"></span>
+            <span class="hold o1"></span><span class="hold o2"></span><span class="hold o3"></span><span class="hold o4"></span>
+            <svg class="hero-path" viewBox="0 0 100 140" preserveAspectRatio="none"><path d="M44 118 C 60 100, 62 92, 64 84 S 36 66, 38 58 S 64 38, 60 30 S 48 16, 52 10" /></svg>
+          </div>
+          <div class="hero-card-steps">
+            <div class="mini-step"><span class="chip lh">MI</span>Mano izquierda a la presa 7</div>
+            <div class="mini-step"><span class="chip rf">PD</span>Pie alto a la presa 4</div>
+            <div class="mini-step active"><span class="chip rh">MD</span>Lanzamiento al TOP</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="features">
+      <article class="feature">
+        <div class="f-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" /><circle cx="9" cy="11" r="2" /><path d="m21 16-5-5-7 8" /></svg></div>
+        <h3>1 · Fotos desde varios ángulos</h3>
+        <p>Una foto frontal basta. Añade más (parte alta, laterales) y se alinean solas para completar las presas que no se ven.</p>
+      </article>
+      <article class="feature">
+        <div class="f-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 4.5 5 5L9 20H4v-5Z" /><path d="m12 7 5 5" /></svg></div>
+        <h3>2 · Elige tu bloque por color</h3>
+        <p>Toca una presa con el cuentagotas o elige un color. Ajusta la tolerancia y marca salida, top y pies con un toque.</p>
+      </article>
+      <article class="feature">
+        <div class="f-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5Z" /><path d="m3 13 9 5 9-5" /><path d="m3 16.5 9 5 9-5" opacity=".5" /></svg></div>
+        <h3>3 · Muro en 3D</h3>
+        <p>Inclinación, desplome con cambio de ángulo y relieve opcional con IA de profundidad (Depth Anything V2).</p>
+      </article>
+      <article class="feature">
+        <div class="f-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.5" r="2" /><path d="m9 21 2.5-6.5L14 16v5" /><path d="m7 11 3.5-3.5 4 1.5 3 3" /><path d="M11.5 14.5 10.5 8" /></svg></div>
+        <h3>4 · Beta paso a paso</h3>
+        <p>Un escalador 3D con tus medidas resuelve el bloque: secuencia completa, consejos técnicos y animación que puedes pausar y girar.</p>
+      </article>
+    </div>
+
+    <div class="tips">
+      <h2>Consejos para una buena foto</h2>
+      <ul>
+        <li><b>De frente y con todo el bloque.</b> Aléjate lo necesario para que se vean la salida y el top. Si no cabe, haz una foto de abajo y otra de arriba.</li>
+        <li><b>Buena luz y sin contraluz.</b> Evita focos directos; los colores se detectan mejor con luz uniforme.</li>
+        <li><b>Incluye el suelo.</b> Así la escala y la altura de las presas serán más fiables.</li>
+        <li><b>Fotos extra con solape.</b> Para alinear varias fotos tienen que compartir al menos 4-5 presas.</li>
+      </ul>
+    </div>
+
+    <footer class="site-footer">
+      <p>Beta3D · Hecho con Three.js y Transformers.js · El beta generado es una propuesta orientativa: escala siempre con seguridad y colchoneta.</p>
+    </footer>
+  </section>
+
+  <!-- ======================= APP ======================= -->
+  <main id="app" class="app" hidden>
+    <aside class="panel" aria-label="Controles">
+      <div class="panel-scroll">
+
+        <!-- PASO 1: FOTOS -->
+        <section class="stage" data-stage="photos">
+          <header class="stage-head">
+            <p class="stage-kicker">Paso 1 de 4</p>
+            <h2>Fotos del bloque</h2>
+            <p class="stage-sub">La foto marcada con ★ es la principal (referencia para la escala y la textura del muro).</p>
+          </header>
+          <label class="dropzone" id="dropzone" for="fileInput">
+            <input id="fileInput" class="visually-hidden" type="file" accept="image/*" multiple />
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5" /><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" /></svg>
+            <span><b>Añadir fotos</b> o arrastrarlas aquí</span>
+            <small>JPG, PNG o WebP · varias a la vez</small>
+          </label>
+          <ul class="photo-list" id="photoList" aria-live="polite"></ul>
+          <div class="callout" id="photosHint">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v5" /><circle cx="12" cy="16.5" r=".6" fill="currentColor" /></svg>
+            <p>Con varias fotos, Beta3D busca las presas comunes y las alinea automáticamente. Las presas que solo aparecen en una foto (por ejemplo, el top) se añaden al modelo.</p>
+          </div>
+        </section>
+
+        <!-- PASO 2: PRESAS -->
+        <section class="stage" data-stage="holds" hidden>
+          <header class="stage-head">
+            <p class="stage-kicker">Paso 2 de 4</p>
+            <h2>Elige el bloque</h2>
+            <p class="stage-sub">Toca una presa del bloque con el cuentagotas o elige su color.</p>
+          </header>
+
+          <div class="field">
+            <div class="field-row">
+              <span class="field-label">Color de las presas</span>
+              <button class="btn btn-sm btn-soft" type="button" data-tool="pick" id="pickBtn" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 4.5 5 5" /><path d="M17 7 7.5 16.5 5 19l-1-1 2.5-2.5L16 6" /><path d="m13 5 6 6" /></svg>
+                Cuentagotas
+              </button>
+            </div>
+            <div class="swatches" id="swatches" role="radiogroup" aria-label="Color de las presas"></div>
+            <div class="custom-color" id="customColor" hidden>
+              <span class="cc-dot"></span><span class="cc-label">Color muestreado</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-row" for="tolerance">
+              <span class="field-label">Tolerancia de color</span>
+              <output id="toleranceOut">40</output>
+            </label>
+            <input id="tolerance" type="range" min="0" max="100" value="40" />
+            <div class="range-hints"><span>Estricta</span><span>Amplia</span></div>
+          </div>
+
+          <div class="detect-status" id="detectStatus" aria-live="polite"></div>
+
+          <div class="field">
+            <span class="field-label">Herramientas del editor</span>
+            <div class="segmented" role="toolbar" aria-label="Herramienta">
+              <button type="button" data-tool="select" aria-pressed="true" title="Toca una presa para cambiar su función (S)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5 18.5 12 12 13.5 9 20Z" /></svg>Funciones
+              </button>
+              <button type="button" data-tool="add" aria-pressed="false" title="Toca una presa que no se haya detectado (A)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 8v8M8 12h8" /></svg>Añadir
+              </button>
+              <button type="button" data-tool="erase" aria-pressed="false" title="Toca una presa para descartarla (D)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m9 9 6 6m0-6-6 6" /></svg>Descartar
+              </button>
+            </div>
+          </div>
+
+          <div class="legend">
+            <span class="lg"><i class="lg-start"></i>Salida</span>
+            <span class="lg"><i class="lg-top"></i>Top / final</span>
+            <span class="lg"><i class="lg-hand"></i>Mano y pie</span>
+            <span class="lg"><i class="lg-foot"></i>Solo pie</span>
+            <span class="lg"><i class="lg-off"></i>Descartada</span>
+          </div>
+
+          <div class="field toggles">
+            <label class="switch"><input type="checkbox" id="showMask" /><span></span>Ver máscara de color</label>
+            <label class="switch"><input type="checkbox" id="showNumbers" checked /><span></span>Números de presa</label>
+          </div>
+          <button class="btn btn-sm btn-ghost" type="button" data-action="reset-roles">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5" /><path d="M4 4v4.5h4.5" /></svg>
+            Restablecer funciones automáticas
+          </button>
+        </section>
+
+        <!-- PASO 3: MURO -->
+        <section class="stage" data-stage="wall" hidden>
+          <header class="stage-head">
+            <p class="stage-kicker">Paso 3 de 4</p>
+            <h2>Muro y escalador</h2>
+            <p class="stage-sub">Ajusta la geometría para que el modelo 3D sea fiel. Los cambios se ven al instante.</p>
+          </header>
+
+          <div class="field">
+            <span class="field-label">Tipo de problema</span>
+            <div class="segmented" role="radiogroup" aria-label="Tipo">
+              <button type="button" data-type="boulder" aria-pressed="true">Bloque</button>
+              <button type="button" data-type="traverse" aria-pressed="false">Travesía</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-row" for="angle">
+              <span class="field-label">Inclinación del muro</span>
+              <output id="angleOut">0° · Vertical</output>
+            </label>
+            <div class="angle-presets" id="anglePresets">
+              <button type="button" data-angle="-10"><svg viewBox="0 0 40 40"><path d="M14 36 26 4" /><path d="M6 36h28" class="floor" /></svg>Placa</button>
+              <button type="button" data-angle="0"><svg viewBox="0 0 40 40"><path d="M20 36V4" /><path d="M6 36h28" class="floor" /></svg>Vertical</button>
+              <button type="button" data-angle="15"><svg viewBox="0 0 40 40"><path d="M14 36 23 4" transform="scale(-1 1) translate(-40 0)" /><path d="M6 36h28" class="floor" /></svg>15°</button>
+              <button type="button" data-angle="30"><svg viewBox="0 0 40 40"><path d="M12 36 30 5" transform="scale(-1 1) translate(-40 0)" /><path d="M6 36h28" class="floor" /></svg>30°</button>
+              <button type="button" data-angle="45"><svg viewBox="0 0 40 40"><path d="M10 36 34 10" transform="scale(-1 1) translate(-40 0)" /><path d="M6 36h28" class="floor" /></svg>45°</button>
+            </div>
+            <input id="angle" type="range" min="-20" max="65" value="0" step="1" />
+            <div class="range-hints"><span>Placa</span><span>Desplome</span></div>
+          </div>
+
+          <details class="field more">
+            <summary>Cambio de inclinación (muro con dos tramos)</summary>
+            <label class="switch"><input type="checkbox" id="kink" /><span></span>El muro cambia de ángulo</label>
+            <label class="field-row" for="kinkHeight"><span>Altura del cambio</span><output id="kinkHeightOut">2.0 m</output></label>
+            <input id="kinkHeight" type="range" min="0.5" max="4" step="0.05" value="2" />
+            <label class="field-row" for="angle2"><span>Ángulo del tramo superior</span><output id="angle2Out">30°</output></label>
+            <input id="angle2" type="range" min="-20" max="70" step="1" value="30" />
+          </details>
+
+          <div class="field">
+            <button class="btn btn-sm btn-soft" type="button" data-tool="measure" id="measureBtn" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4" /><path d="M4 20h7" /><path d="M8.5 20a6 6 0 0 0-1.6-4.2" /></svg>
+              Medir el ángulo en una foto lateral
+            </button>
+            <p class="hint" id="measureHint" hidden>Toca la <b>base</b> del muro y después un punto <b>alto</b> del mismo borde en una foto tomada de perfil.</p>
+          </div>
+
+          <div class="field">
+            <label class="field-row" for="visibleHeight">
+              <span class="field-label">Altura visible en la foto principal</span>
+              <output id="visibleHeightOut">4.0 m</output>
+            </label>
+            <input id="visibleHeight" type="range" min="1.5" max="9" step="0.05" value="4" />
+            <p class="hint">Estimada a partir del tamaño de las presas. Compara con la regla de la vista <b>Foto</b>.</p>
+          </div>
+
+          <div class="field">
+            <label class="field-row" for="baseOffset">
+              <span class="field-label">Borde inferior de la foto sobre el suelo</span>
+              <output id="baseOffsetOut">0.00 m</output>
+            </label>
+            <input id="baseOffset" type="range" min="0" max="2.5" step="0.05" value="0" />
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="field two-col">
+            <div>
+              <label class="field-row" for="climberHeight"><span class="field-label">Tu altura</span><output id="climberHeightOut">1.75 m</output></label>
+              <input id="climberHeight" type="range" min="1.40" max="2.10" step="0.01" value="1.75" />
+            </div>
+            <div>
+              <label class="field-row" for="ape"><span class="field-label">Índice de simio</span><output id="apeOut">+0 cm</output></label>
+              <input id="ape" type="range" min="-10" max="15" step="1" value="0" />
+            </div>
+          </div>
+          <p class="hint">Índice de simio = envergadura − altura. Influye en el alcance y en el beta.</p>
+
+          <div class="field">
+            <span class="field-label">Pies</span>
+            <div class="segmented" role="radiogroup" aria-label="Pies">
+              <button type="button" data-feet="route" aria-pressed="true">Solo presas del bloque</button>
+              <button type="button" data-feet="free" aria-pressed="false">Pies libres / adherencia</button>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="field">
+            <label class="switch"><input type="checkbox" id="aiRelief" /><span></span><b>Relieve con IA</b>&nbsp;(beta)</label>
+            <p class="hint">Estima la profundidad de la foto principal con Depth Anything V2 para dar volumen a presas y volúmenes. Descarga ~27&nbsp;MB la primera vez.</p>
+            <div class="ai-status" id="aiStatus" hidden>
+              <div class="progress"><span id="aiProgress"></span></div>
+              <p id="aiStatusText"></p>
+            </div>
+            <label class="field-row" for="reliefScale"><span>Intensidad del relieve</span><output id="reliefScaleOut">100%</output></label>
+            <input id="reliefScale" type="range" min="0" max="250" step="5" value="100" />
+          </div>
+        </section>
+
+        <!-- PASO 4: BETA -->
+        <section class="stage" data-stage="beta" hidden>
+          <header class="stage-head">
+            <p class="stage-kicker">Paso 4 de 4</p>
+            <h2>Beta paso a paso</h2>
+            <p class="stage-sub" id="betaSummary">Calculando la mejor secuencia…</p>
+          </header>
+          <div class="beta-actions">
+            <button class="btn btn-sm btn-soft" type="button" data-action="alt-beta">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h11l-3-3M20 17H9l3 3" /></svg>Otra beta
+            </button>
+            <button class="btn btn-sm btn-soft" type="button" data-action="copy-beta">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" /></svg>Copiar
+            </button>
+          </div>
+          <div class="callout warn" id="betaWarning" hidden></div>
+          <ol class="steps" id="stepsList" aria-label="Pasos del beta"></ol>
+          <div class="export">
+            <span class="field-label">Exportar</span>
+            <div class="export-row">
+              <button class="btn btn-sm btn-ghost" type="button" data-action="export-glb">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9Z" /><path d="M4 7.5 12 12l8-4.5M12 12v9" /></svg>Modelo 3D (.glb)
+              </button>
+              <button class="btn btn-sm btn-ghost" type="button" data-action="export-png">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" /><circle cx="12" cy="12" r="3.5" /></svg>Captura (.png)
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="panel-footer">
+        <button class="btn btn-ghost" type="button" data-action="prev">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6" /></svg>Atrás
+        </button>
+        <button class="btn btn-primary" type="button" data-action="next">
+          <span id="nextLabel">Siguiente</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6" /></svg>
+        </button>
+      </div>
+    </aside>
+
+    <section class="viewport" aria-label="Visor">
+      <div class="view-tabs" role="tablist" aria-label="Vista">
+        <button role="tab" type="button" data-view="2d" aria-selected="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" /><circle cx="9" cy="11" r="2" /><path d="m21 16-5-5-7 8" /></svg>Foto
+        </button>
+        <button role="tab" type="button" data-view="3d" aria-selected="false" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9Z" /><path d="M4 7.5 12 12l8-4.5M12 12v9" /></svg>3D
+        </button>
+      </div>
+
+      <!-- Vista 2D -->
+      <div class="view view-2d" id="view2d">
+        <canvas id="editorCanvas" aria-label="Editor de presas" tabindex="0"></canvas>
+        <div class="photo-strip" id="photoStrip" aria-label="Fotos"></div>
+        <div class="zoom-ctrls">
+          <button class="icon-btn" type="button" data-zoom="in" aria-label="Acercar" title="Acercar"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12" /></svg></button>
+          <button class="icon-btn" type="button" data-zoom="out" aria-label="Alejar" title="Alejar"><svg viewBox="0 0 24 24"><path d="M6 12h12" /></svg></button>
+          <button class="icon-btn" type="button" data-zoom="fit" aria-label="Ajustar a la vista" title="Ajustar"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg></button>
+        </div>
+        <div class="editor-hint" id="editorHint" role="status"></div>
+        <div class="empty-state" id="emptyState">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" /><circle cx="9" cy="11" r="2" /><path d="m21 16-5-5-7 8" /></svg>
+          <p>Añade una foto para empezar</p>
+        </div>
+      </div>
+
+      <!-- Vista 3D -->
+      <div class="view view-3d" id="view3d" hidden>
+        <canvas id="sceneCanvas" aria-label="Modelo 3D del bloque"></canvas>
+        <div class="cam-ctrls" role="group" aria-label="Cámara">
+          <button type="button" data-cam="front">Frontal</button>
+          <button type="button" data-cam="side">Lateral</button>
+          <button type="button" data-cam="low">Desde abajo</button>
+          <label class="cam-toggle"><input type="checkbox" id="followCam" checked />Seguir</label>
+        </div>
+        <div class="view3d-toggles">
+          <label class="switch sm"><input type="checkbox" id="photoTexture" checked /><span></span>Textura de la foto</label>
+          <label class="switch sm"><input type="checkbox" id="showTrail" checked /><span></span>Trayectoria</label>
+        </div>
+        <div class="player" id="player" hidden>
+          <div class="player-step">
+            <span class="chip" id="playerChip">—</span>
+            <div class="player-text">
+              <strong id="playerTitle">Posición de salida</strong>
+              <span id="playerDetail"></span>
+            </div>
+          </div>
+          <div class="player-bar">
+            <button class="icon-btn" type="button" data-play="prev" aria-label="Paso anterior" title="Paso anterior (←)"><svg viewBox="0 0 24 24"><path d="M7 6v12" /><path d="m18 6-8 6 8 6Z" /></svg></button>
+            <button class="icon-btn play" type="button" data-play="toggle" aria-label="Reproducir" title="Reproducir / pausa (espacio)"><svg viewBox="0 0 24 24" class="i-play"><path d="M8 5.5v13l10.5-6.5Z" /></svg><svg viewBox="0 0 24 24" class="i-pause"><path d="M8 5v14M16 5v14" /></svg></button>
+            <button class="icon-btn" type="button" data-play="next" aria-label="Paso siguiente" title="Paso siguiente (→)"><svg viewBox="0 0 24 24"><path d="M17 6v12" /><path d="m6 6 8 6-8 6Z" /></svg></button>
+            <input type="range" id="scrubber" min="0" max="1" step="0.001" value="0" aria-label="Progreso del beta" />
+            <span class="player-count" id="playerCount">0/0</span>
+            <select id="speed" aria-label="Velocidad">
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="1.5">1.5×</option>
+              <option value="2">2×</option>
+            </select>
+          </div>
+        </div>
+        <div class="loading-3d" id="loading3d" hidden><div class="spinner"></div><p>Construyendo el modelo…</p></div>
+      </div>
+
+      <div class="busy" id="busy" hidden><div class="spinner"></div><p id="busyText">Procesando…</p></div>
+    </section>
+  </main>
+
+  <div class="popover" id="rolePopover" role="dialog" aria-label="Función de la presa" hidden>
+    <p class="pop-title" id="popTitle">Presa</p>
+    <div class="pop-grid">
+      <button type="button" data-role="start"><i class="lg-start"></i>Salida</button>
+      <button type="button" data-role="top"><i class="lg-top"></i>Top</button>
+      <button type="button" data-role="hand"><i class="lg-hand"></i>Mano y pie</button>
+      <button type="button" data-role="foot"><i class="lg-foot"></i>Solo pie</button>
+      <button type="button" data-role="off"><i class="lg-off"></i>Descartar</button>
+    </div>
+  </div>
+
+  <dialog class="modal" id="helpModal" aria-labelledby="helpTitle">
+    <form method="dialog">
+      <header><h2 id="helpTitle">Cómo funciona Beta3D</h2><button class="icon-btn" value="close" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></svg></button></header>
+      <div class="modal-body">
+        <ol class="how">
+          <li><b>Detección por color.</b> Cada píxel se compara con el color elegido en el espacio CIELAB/LCh (robusto a sombras). Una limpieza morfológica y el análisis de regiones conexas separan cada presa.</li>
+          <li><b>Varias fotos.</b> Las presas de cada foto se emparejan con las de la principal mediante RANSAC y una homografía. Se combinan en una sola vista y se compone una textura panorámica.</li>
+          <li><b>Modelo 3D.</b> Las presas se colocan sobre un muro con la inclinación indicada, con volumen proyectado desde la foto. Opcionalmente, una red neuronal de profundidad estima el relieve.</li>
+          <li><b>Beta.</b> Un planificador A* busca la secuencia de movimientos (una extremidad cada vez) que lleva de la salida al top, comprobando el alcance real con un modelo de cuerpo según tu altura y envergadura. Penaliza posturas forzadas, cruces y movimientos largos.</li>
+          <li><b>Animación.</b> Cinemática inversa de dos huesos para brazos y piernas, con transferencia de peso antes de cada movimiento.</li>
+        </ol>
+        <h3>Atajos</h3>
+        <ul class="kbd-list">
+          <li><kbd>Espacio</kbd> reproducir / pausa</li>
+          <li><kbd>←</kbd> <kbd>→</kbd> paso anterior / siguiente</li>
+          <li><kbd>S</kbd> <kbd>A</kbd> <kbd>D</kbd> funciones / añadir / descartar presas</li>
+          <li><kbd>Rueda</kbd> o <kbd>pellizco</kbd> zoom · arrastrar para mover</li>
+        </ul>
+        <p class="hint">El beta es una propuesta orientativa calculada a partir de geometría: no conoce el tipo de agarre de cada presa. Úsalo como punto de partida y escala siempre con seguridad.</p>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <noscript><p class="noscript">Beta3D necesita JavaScript activado.</p></noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
