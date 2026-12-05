@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<title>Beta3D · banco de pruebas de animación</title>
+<style>html,body{margin:0;height:100%;background:#0f1216;color:#fff;font:14px Inter,system-ui,sans-serif}#wrap{position:fixed;inset:0}#c{width:100%;height:100%;display:block}#info{position:fixed;left:12px;top:12px;background:#000a;padding:8px 12px;border-radius:8px;max-width:60vw}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/"}}</script>
+</head>
+<body>
+<div id="wrap"><canvas id="c"></canvas></div>
+<div id="info"></div>
+<script type="module">
+import { Scene3D } from '../js/three/scene3d.js';
+import { Climber, defaultLook } from '../js/three/climber.js';
+import { BetaAnimator } from '../js/three/animator.js';
+import { planBeta } from '../js/core/planner.js';
+import { Wall } from '../js/core/wall.js';
+
+const H = (id, u, v, role = 'hand', size = 0.13, depth = 0.06) => ({ id: 'h' + id, u, v, role, size, depth, num: id });
+const ROUTES = {
+  normal: { angle: 15, holds: [H(1, -0.42, 0.32, 'foot', 0.075), H(2, 0.18, 0.42, 'foot', 0.07), H(3, -0.12, 0.78, 'foot', 0.065), H(4, 0.44, 0.92, 'foot', 0.075), H(5, -0.34, 1.36, 'start', 0.15), H(6, 0.06, 1.3, 'start', 0.14), H(7, 0.42, 1.74), H(8, -0.26, 2.06, 'hand', 0.16), H(9, 0.26, 2.42, 'hand', 0.12), H(10, -0.18, 2.8, 'hand', 0.15), H(11, 0.34, 3.14), H(12, -0.06, 3.52, 'hand', 0.16), H(13, 0.18, 3.98, 'top', 0.21)] },
+  jump: { angle: 10, holds: [H(1, -0.2, 1.3, 'foot', 0.08), H(2, 0.25, 1.4, 'foot', 0.08), H(3, -0.15, 2.45, 'start', 0.15), H(4, 0.2, 2.45, 'start', 0.15), H(5, 0.3, 2.95), H(6, -0.1, 3.35), H(7, 0.15, 3.8, 'top', 0.2)] },
+  gap: { angle: 10, holds: [H(1, -0.2, 0.4, 'foot', 0.08), H(2, 0.25, 0.5, 'foot', 0.08), H(3, -0.15, 1.35, 'start', 0.15), H(4, 0.2, 1.35, 'start', 0.15), H(5, -0.1, 0.95, 'foot', 0.07), H(6, 0.3, 1.0, 'foot', 0.07), H(7, 0.0, 2.75, 'top', 0.25)], level: 'avanzado', style: 'dinamico' },
+  roof: { angle: 45, holds: [H(1, -0.2, 1.3, 'start', 0.15), H(2, 0.2, 1.3, 'start', 0.15), H(3, 0.0, 0.5, 'foot', 0.08), H(4, -0.2, 1.95, 'hand', 0.15), H(5, 0.25, 2.5, 'hand', 0.15), H(6, -0.15, 3.05, 'hand', 0.15), H(7, 0.15, 3.6, 'top', 0.2)], level: 'avanzado' },
+  heel: { angle: 25, holds: [H(1, -0.2, 0.45, 'foot', 0.08), H(2, 0.2, 0.45, 'foot', 0.08), H(3, -0.2, 1.4, 'start', 0.15), H(4, 0.15, 1.4, 'start', 0.15), H(5, 0.75, 1.15, 'hand', 0.16), H(6, 0.55, 1.95, 'hand', 0.14), H(7, 0.9, 2.4, 'hand', 0.15), H(8, 0.6, 2.9, 'top', 0.2)] },
+};
+const q = new URLSearchParams(location.search);
+const R = ROUTES[q.get('r') || 'normal'];
+const scene = new Scene3D(document.getElementById('c'));
+const wall = new Wall({ angle: R.angle });
+const us = R.holds.map((h) => h.u), vs = R.holds.map((h) => h.v);
+scene.setModel({ wall, extent: { u0: Math.min(...us) - 0.8, u1: Math.max(...us) + 0.8, v1: Math.max(...vs) + 0.6 }, tex: null, relief: null, holds: R.holds, holdColor: '#ff7a1a' });
+const res = planBeta({ holds: R.holds, wall: { angle: R.angle }, climber: { height: 1.75, ape: 0 }, level: q.get('level') || R.level, style: q.get('style') || R.style });
+const climber = new Climber(res.dims, defaultLook(res.dims));
+scene.setClimber(climber);
+const anim = new BetaAnimator({ steps: res.steps, spots: res.spots, dims: res.dims, wall });
+scene.frame(wall.point(0, (Math.min(...vs) + Math.max(...vs)) / 2, 0.4), Math.max(...vs) - Math.min(...vs) + 1.6);
+scene.setCameraPreset(q.get('cam') || 'front', true);
+let T = 0;
+window.res = res;
+window.setStep = (i, frac = 1) => {
+  const seg = anim.segments[i - 1];
+  T = i <= 0 ? 0 : seg.start + seg.dur * frac;
+};
+scene.onFrame = () => {
+  const rig = anim.rigAt(T);
+  climber.update(rig.joints);
+  const s = res.steps[rig.k];
+  document.getElementById('info').textContent = `${rig.k}/${res.steps.length - 1} · ${s.kind} · ${s.title} · [${s.tags.join(', ')}]`;
+};
+scene.start();
+window.ready = true;
+</script>
+</body>
+</html>

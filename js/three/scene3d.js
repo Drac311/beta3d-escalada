@@ -478,8 +478,9 @@ export class Scene3D {
       mesh.userData.base = scale;
       mesh.scale.setScalar(scale);
     };
-    place(this.ring, h.target, LIMB_COLORS[h.limb] ?? 0xffffff, Math.max(0.07, (h.target?.size || 0.12) * 0.62 + 0.03));
-    place(this.ringNext, h.next, LIMB_COLORS[h.nextLimb] ?? 0xffffff, Math.max(0.06, (h.next?.size || 0.12) * 0.55 + 0.025));
+    const colorOf = (l) => (l === -2 ? 0xfacc15 : LIMB_COLORS[l] ?? 0xffffff);
+    place(this.ring, h.target, colorOf(h.limb), Math.max(0.07, (h.target?.size || 0.12) * 0.62 + 0.03));
+    place(this.ringNext, h.next, colorOf(h.nextLimb), Math.max(0.06, (h.next?.size || 0.12) * 0.55 + 0.025));
     if (h.trail && h.showTrail) {
       const arr = this.trail.geometry.attributes.position.array;
       const [a, b] = h.trail;
@@ -493,7 +494,7 @@ export class Scene3D {
       }
       this.trail.geometry.attributes.position.needsUpdate = true;
       this.trail.computeLineDistances();
-      this.trail.material.color.setHex(LIMB_COLORS[h.limb] ?? 0xffffff);
+      this.trail.material.color.setHex(colorOf(h.limb));
       this.trail.visible = true;
     } else this.trail.visible = false;
   }

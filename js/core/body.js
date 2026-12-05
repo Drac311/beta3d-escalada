@@ -7,7 +7,7 @@ export const LIMBS = ['lh', 'rh', 'lf', 'rf'];
  * Medidas (m) a partir de la altura y el índice de simio (envergadura − altura, en cm).
  * Proporciones de Drillis & Contini.
  */
-export function bodyDims(height = 1.75, apeCm = 0) {
+export function bodyDims(height = 1.75, apeCm = 0, measured = null) {
   const H = clamp(height, 1.2, 2.2);
   const span = H + clamp(apeCm, -20, 25) / 100;
   const shoulderW = 0.2 * H;
@@ -22,8 +22,20 @@ export function bodyDims(height = 1.75, apeCm = 0) {
     neck: 0.055 * H, headR: 0.064 * H,
     pelvisDrop: 0.02 * H,
   };
+  // medidas reales del avatar (si existen y son plausibles)
+  if (measured) {
+    const lim = { shoulderW: [0.13, 0.3], hipW: [0.06, 0.18], upper: [0.13, 0.25], fore: [0.1, 0.2], hand: [0.07, 0.14], torso: [0.22, 0.36], thigh: [0.18, 0.3], shank: [0.18, 0.3], foot: [0.11, 0.19], neck: [0.03, 0.09], headR: [0.045, 0.085] };
+    for (const [k, [a, b]] of Object.entries(lim)) {
+      const v = measured[k];
+      if (Number.isFinite(v) && v / H >= a && v / H <= b) d[k] = v;
+    }
+    d.armTotal = d.upper + d.fore + d.hand;
+    d.span = d.shoulderW + 2 * d.armTotal;
+    d.custom = true;
+  }
   d.armReach = d.upper + d.fore; // hombro → muñeca
   d.legReach = d.thigh + d.shank; // cadera → tobillo
+  d.ape = Math.round((d.span - H) * 100);
   return d;
 }
 
@@ -238,6 +250,16 @@ export function twoBoneIK(root, target, a, b, pole) {
   const mid = madd(madd(root, dir, a * cosA), pn, a * sinA);
   const end = madd(root, dir, L);
   return { mid, end, reached };
+}
+
+/** ¿Existe una posición intermedia de hombro desde la que se alcanzan a la vez la presa vieja y la nueva? */
+export function staticReach(S0, S1, oldT, newT, R) {
+  for (let k = 0; k <= 8; k++) {
+    const t = k / 8;
+    const S = [S0[0] + (S1[0] - S0[0]) * t, S0[1] + (S1[1] - S0[1]) * t, S0[2] + (S1[2] - S0[2]) * t];
+    if (dist(S, oldT) <= R * 1.04 && dist(S, newT) <= R * 1.04) return true;
+  }
+  return false;
 }
 
 export { dist };

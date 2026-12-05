@@ -6,6 +6,7 @@ import { Wall } from './core/wall.js';
 import { bodyDims } from './core/body.js';
 import { planBeta } from './core/planner.js';
 import { Editor2D } from './editor2d.js';
+import { db, uid, requestPersistence, storageInfo, exportRecord, importFile, formatBytes } from './storage.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -32,7 +33,10 @@ const state = {
     visibleHeight: 4, visibleAuto: true, baseOffset: 0,
     climberHeight: 1.75, ape: 0, feetMode: 'route', aiRelief: false, reliefScale: 1,
     photoTexture: true, showNumbers: true, showMask: false, follow: true, showTrail: true,
+    level: 'intermedio', style: 'natural',
   },
+  project: null, // {id, name, createdAt, nameEdited}
+  avatar: null,
   relief: null,
   beta: null,
   betaHistory: [],
@@ -163,6 +167,7 @@ async function addFiles(fileList) {
   renderPhotoList();
   renderStrip();
   updateStepper();
+  scheduleSave();
   if (state.stage === 'photos') toast(ok === 1 ? 'Foto añadida. Cuando quieras, pasa a elegir las presas.' : `${ok} fotos añadidas.`, 'ok');
 }
 
@@ -181,6 +186,7 @@ function removePhoto(id) {
     refreshEditorSource();
   } else runDetection();
   renderPhotoList(); renderStrip(); updateStepper();
+  scheduleSave();
 }
 
 function setMain(id) {
@@ -303,6 +309,7 @@ function rebuildHolds() {
   updateStats();
   updateStepper();
   invalidateModel();
+  scheduleSave();
 }
 
 function metersPerPx() {
@@ -559,7 +566,7 @@ function updateOverlay() {
       floorY: main.h + state.settings.baseOffset / s,
       x: b.x0 + 14 * (main.w / 1000),
       maxMeters: Math.min(9, (main.h + state.settings.baseOffset / s - b.y0) * s),
-      climberHeight: state.settings.climberHeight,
+      climberHeight: state.avatar ? state.avatar.height : state.settings.climberHeight,
     };
   }
   editor.setOverlay(ov);
@@ -773,6 +780,7 @@ function goto(stage) {
     ensureModel();
   }
   $('#player').hidden = stage !== 'beta';
+  scheduleSave();
   if (stage === 'beta') { renderSteps(); if (state.beta) player.goto(0, false); }
   updateOverlay();
   updateStepper();
@@ -802,6 +810,8 @@ function showApp() {
 function showLanding() {
   $('#app').hidden = true;
   $('#landing').hidden = false;
+  if (saveTimer) saveProject();
+  renderSavedHome();
   if (scene3d) scene3d.stop();
   window.scrollTo(0, 0);
 }
@@ -845,10 +855,10 @@ function ensure3D() {
 async function create3D() {
   $('#loading3d').hidden = false;
   try {
-    const [{ Scene3D }, { Climber }, { BetaAnimator }] = await Promise.all([
+    const [{ Scene3D }, { Climber, lookFromAvatar }, { BetaAnimator }] = await Promise.all([
       import('./three/scene3d.js'), import('./three/climber.js'), import('./three/animator.js'),
     ]);
-    THREE_MODS = { Climber, BetaAnimator };
+    THREE_MODS = { Climber, BetaAnimator, lookFromAvatar };
     scene3d = new Scene3D($('#sceneCanvas'));
     scene3d.onFrame = (dt) => player.frame(dt);
     scene3d.setPhotoMode(state.settings.photoTexture);
@@ -864,6 +874,7 @@ async function create3D() {
 
 function invalidateModel(alsoBeta = true) {
   modelDirty = true;
+  scheduleSave();
   if (alsoBeta) betaDirty = true;
   if (state.stage === 'wall' || state.stage === 'beta') {
     clearTimeout(modelTimer);
@@ -973,9 +984,11 @@ async function computeBeta(alternative = false) {
   const input = {
     holds: state.model.holds.map((h) => ({ id: h.id, u: h.u, v: h.v, size: h.size, depth: h.protrusion, role: h.role, num: h.num })),
     wall: state.model.wallCfg,
-    climber: { height: st.climberHeight, ape: st.ape },
+    climber: state.avatar ? { height: state.avatar.height, ape: state.avatar.ape, measured: state.avatar.measured } : { height: st.climberHeight, ape: st.ape },
     type: st.type,
     feetMode: st.feetMode,
+    level: st.level,
+    style: st.style,
     previous: alternative && state.beta ? state.betaHistory.flat() : null,
   };
   if (!alternative) state.betaHistory = [];
@@ -995,8 +1008,10 @@ async function computeBeta(alternative = false) {
   if (res.steps.length) state.betaHistory.push(res.steps.filter((s) => s.limb >= 0).map((s) => ({ limb: s.limb, toId: s.toId })));
   // escalador y animador
   const dims = res.dims || bodyDims(st.climberHeight, st.ape);
-  if (!climber || climber.d.H !== dims.H || climber.d.span !== dims.span) {
-    climber = new THREE_MODS.Climber(dims);
+  const key = `${dims.H}|${dims.span}|${state.avatar ? state.avatar.id + state.avatar.updatedAt : 'gen'}`;
+  if (!climber || climber._key !== key) {
+    climber = new THREE_MODS.Climber(dims, THREE_MODS.lookFromAvatar(state.avatar, dims));
+    climber._key = key;
     scene3d.setClimber(climber);
   }
   if (res.steps.length) {
@@ -1047,18 +1062,19 @@ function renderSteps() {
   if (!res) { ol.innerHTML = ''; return; }
   const moves = res.steps.length ? res.steps.length - 1 : 0;
   const dyn = res.steps.filter((s) => s.dynamic).length;
-  const st = state.settings;
+  const tech = [...new Set(res.steps.flatMap((s) => s.tags || []).filter((t) => !['salida', 'top', 'despegue'].includes(t)))].slice(0, 5);
+  const who = state.avatar ? `${state.avatar.name} (${(state.avatar.height * 100).toFixed(0)} cm)` : `escalador de ${state.settings.climberHeight.toFixed(2)} m`;
   $('#betaSummary').textContent = res.steps.length
-    ? `${moves} movimientos · ${dyn ? `${dyn} dinámico${dyn > 1 ? 's' : ''} · ` : ''}escalador de ${st.climberHeight.toFixed(2)} m${st.ape ? ` (${st.ape > 0 ? '+' : ''}${st.ape} cm de índice)` : ''}`
+    ? `${moves} movimientos · ${dyn ? `${dyn} dinámico${dyn > 1 ? 's' : ''} · ` : ''}${who}${tech.length ? ` · ${tech.join(', ')}` : ''}`
     : 'No se ha podido calcular un beta.';
   warn.hidden = !(res.message || res.usedSmears);
   warn.textContent = res.message || (res.usedSmears ? 'Algunos pies van en adherencia (sin presa del bloque) porque no hay pies suficientes.' : '');
   ol.innerHTML = '';
   res.steps.forEach((s, i) => {
     const li = document.createElement('li');
-    const chipCls = s.limb >= 0 ? ['lh', 'rh', 'lf', 'rf'][s.limb] : 'start';
-    const chipTxt = s.limb >= 0 ? s.limbShort : 'S';
-    const tags = (s.tags || []).filter((t) => t !== 'salida').map((t) => `<span class="tag t-${t}">${t}</span>`).join('');
+    const chipCls = chipClass(s);
+    const chipTxt = chipText(s);
+    const tags = (s.tags || []).filter((t) => t !== 'salida').map((t) => `<span class="tag t-${t.replace(/\s+/g, '-')}">${t}</span>`).join('');
     const diff = Array.from({ length: 5 }, (_, k) => `<i class="${k < s.difficulty ? 'on' : ''}"></i>`).join('');
     li.innerHTML = `<button class="step" type="button" data-step="${i}">
       <span class="idx">${i === 0 ? '0' : i}</span>
@@ -1073,6 +1089,9 @@ function renderSteps() {
   });
   highlightStep(player.k ?? 0);
 }
+
+function chipClass(s) { return s.limb >= 0 ? ['lh', 'rh', 'lf', 'rf'][s.limb] : s.limb === -2 ? 'both' : 'start'; }
+function chipText(s) { return s.limb >= 0 ? s.limbShort : s.limb === -2 ? 'MM' : 'S'; }
 
 function highlightStep(k) {
   $$('#stepsList .step').forEach((b) => {
@@ -1089,8 +1108,8 @@ function highlightStep(k) {
   const s = state.beta?.steps?.[k];
   if (s) {
     const chip = $('#playerChip');
-    chip.className = 'chip ' + (s.limb >= 0 ? ['lh', 'rh', 'lf', 'rf'][s.limb] : 'start');
-    chip.textContent = s.limb >= 0 ? s.limbShort : 'S';
+    chip.className = 'chip ' + chipClass(s);
+    chip.textContent = chipText(s);
     $('#playerTitle').textContent = s.title;
     $('#playerDetail').textContent = s.detail;
     $('#playerCount').textContent = `${k}/${state.beta.steps.length - 1}`;
@@ -1144,11 +1163,13 @@ const player = {
     const steps = state.beta.steps;
     const spotOf = (i) => (i >= 0 ? { ...state.beta.spots[i], size: sizeOfSpot(state.beta.spots[i]) } : null);
     const next = steps[rig.k + 1];
+    const cur = steps[rig.k];
+    const both = cur.limb === -2 && rig.moving;
     scene3d.setHighlight({
-      target: rig.moving && steps[rig.k].to >= 0 ? spotOf(steps[rig.k].to) : null,
-      limb: steps[rig.k].limb,
-      next: !rig.moving && next && next.to >= 0 ? spotOf(next.to) : null,
-      nextLimb: next ? next.limb : 0,
+      target: rig.moving && cur.to >= 0 ? spotOf(cur.to) : null,
+      limb: cur.limb,
+      next: both && cur.to2 >= 0 && cur.to2 !== cur.to ? spotOf(cur.to2) : !rig.moving && next && next.to >= 0 ? spotOf(next.to) : null,
+      nextLimb: both ? -2 : next ? next.limb : 0,
       trail: rig.moving && rig.limbPos && steps[rig.k].to >= 0 ? [rig.limbPos, state.beta.spots[steps[rig.k].to].center] : null,
       showTrail: state.settings.showTrail,
     });
@@ -1210,11 +1231,12 @@ async function loadDemo() {
   await nextFrame();
   const { makeDemoPhotos } = await import('./demo.js');
   const demo = await makeDemoPhotos();
-  // reiniciar
-  state.photos = []; state.overrides = []; state.manual = []; state.relief = null; state.beta = null; state.spec = null;
+  // reiniciar (el ejemplo es un proyecto nuevo)
+  resetProjectState();
   busy(false);
   const s = demo.settings;
   Object.assign(state.settings, { visibleHeight: s.visibleHeight, visibleAuto: false, angle: s.angle, climberHeight: s.climberHeight, ape: s.ape, type: 'boulder', feetMode: 'route', kink: false, baseOffset: 0 });
+  state.project = { id: 'pj-ejemplo', name: 'Ejemplo · bloque naranja', createdAt: Date.now(), nameEdited: true };
   syncWallInputs();
   await addFiles(demo.files);
   goto('holds');
@@ -1440,11 +1462,339 @@ async function exportPNG() {
   if (blob) download(blob, 'beta3d-captura.png');
 }
 
+
+// ---------------------------------------------------------------------------
+// Guardado local (IndexedDB) — nada sale del dispositivo
+// ---------------------------------------------------------------------------
+let saveTimer = 0, saving = false, saveAgain = false;
+const PRESET_NAMES = Object.fromEntries(PRESETS.map((p) => [p.id, p.name]));
+
+function setSaveState(text, cls = '') {
+  const el = $('#saveState');
+  el.hidden = !text;
+  el.textContent = text || '';
+  el.className = `save-state ${cls}`;
+}
+
+function defaultProjectName() {
+  const d = new Date();
+  const color = state.spec ? (state.spec.presetId ? PRESET_NAMES[state.spec.presetId] : describeColor(state.spec)) : null;
+  const date = d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+  return `${state.settings.type === 'traverse' ? 'Travesía' : 'Bloque'}${color ? ' ' + color.toLowerCase() : ''} · ${date}`;
+}
+
+function scheduleSave() {
+  if (!state.photos.length || state.restoring) return;
+  clearTimeout(saveTimer);
+  setSaveState('Sin guardar', 'saving');
+  saveTimer = setTimeout(saveProject, 1200);
+}
+
+async function photoBlob(p) {
+  if (p.blob) return p.blob;
+  const c = makeCanvas(p.w, p.h);
+  c.getContext('2d').drawImage(p.image, 0, 0, p.w, p.h);
+  p.blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.9));
+  return p.blob;
+}
+
+function projectThumb() {
+  const c = state.composite;
+  if (!c) return null;
+  const b = c.bounds;
+  const W = 360, Hh = Math.round((W * (b.y1 - b.y0)) / (b.x1 - b.x0));
+  const t = makeCanvas(W, Math.min(480, Hh));
+  const g = t.getContext('2d');
+  const k = W / (b.x1 - b.x0);
+  g.drawImage(c.canvas, 0, 0, W, Hh);
+  g.lineWidth = 2.5;
+  for (const h of state.holds) {
+    if (h.role === 'off' || !h.contour) continue;
+    g.strokeStyle = h.role === 'start' ? '#34d399' : h.role === 'top' ? '#facc15' : '#ffffff';
+    g.beginPath();
+    h.contour.forEach(([x, y], i) => (i ? g.lineTo((x - b.x0) * k, (y - b.y0) * k) : g.moveTo((x - b.x0) * k, (y - b.y0) * k)));
+    g.closePath(); g.stroke();
+  }
+  return t.toDataURL('image/jpeg', 0.78);
+}
+
+async function serializeProject() {
+  const pj = state.project;
+  const photos = [];
+  for (const p of state.photos) photos.push({ name: p.name, blob: await photoBlob(p), isMain: p.isMain });
+  const keep = ['type', 'angle', 'kink', 'kinkHeight', 'angle2', 'visibleHeight', 'visibleAuto', 'baseOffset', 'climberHeight', 'ape', 'feetMode', 'aiRelief', 'reliefScale', 'level', 'style'];
+  const settings = Object.fromEntries(keep.map((k) => [k, state.settings[k]]));
+  return {
+    id: pj.id, name: pj.name, createdAt: pj.createdAt, updatedAt: Date.now(),
+    thumb: projectThumb(), photos,
+    spec: state.spec, tolerance: state.tolerance,
+    overrides: state.overrides, manual: state.manual,
+    settings, stage: state.stage,
+    holdsCount: state.holds.filter((h) => h.role !== 'off').length,
+    moves: state.beta?.steps?.length ? state.beta.steps.length - 1 : null,
+  };
+}
+
+async function saveProject() {
+  if (!state.photos.length) return;
+  if (saving) { saveAgain = true; return; }
+  saving = true;
+  if (!state.project) state.project = { id: uid('pj'), name: defaultProjectName(), createdAt: Date.now(), nameEdited: false };
+  else if (!state.project.nameEdited) state.project.name = defaultProjectName();
+  setSaveState('Guardando…', 'saving');
+  try {
+    await db.put('projects', await serializeProject());
+    await db.meta('lastProject', state.project.id);
+    setSaveState('Guardado en este dispositivo');
+    if (!state.persistAsked) { state.persistAsked = true; requestPersistence(); }
+  } catch (err) {
+    console.error(err);
+    setSaveState('No se pudo guardar', 'error');
+    if (!state.saveWarned) { state.saveWarned = true; toast('No se ha podido guardar (¿modo privado o sin espacio?). Puedes seguir trabajando; exporta el proyecto a archivo si quieres conservarlo.', 'warn', 8000); }
+  } finally {
+    saving = false;
+    if (saveAgain) { saveAgain = false; scheduleSave(); }
+  }
+}
+
+function resetProjectState() {
+  state.photos = []; state.spec = null; state.holds = []; state.overrides = []; state.manual = [];
+  state.composite = null; state.relief = null; state.beta = null; state.betaHistory = [];
+  state.project = null; state.viewPhoto = 'combined'; state.tolerance = 40;
+  animator = null;
+  if (climber) climber.group.visible = false;
+  modelDirty = true; betaDirty = true;
+  if (scene3d) scene3d.focus = null;
+  $('#tolerance').value = 40; $('#toleranceOut').textContent = '40'; setRangeFill($('#tolerance'));
+  $$('#swatches .swatch').forEach((b) => b.setAttribute('aria-checked', 'false'));
+  $('#customColor').hidden = true;
+  setSaveState('');
+  renderPhotoList(); renderStrip(); refreshEditorSource(); updateStats();
+}
+
+async function openProject(id) {
+  let rec;
+  try { rec = await db.get('projects', id); } catch (_) { rec = null; }
+  if (!rec) { toast('No se ha encontrado el bloque.', 'err'); return; }
+  $('#projectsModal').open && $('#projectsModal').close();
+  resetProjectState();
+  showApp();
+  busy(true, 'Abriendo bloque…');
+  state.restoring = true;
+  try {
+    for (const ph of rec.photos) {
+      const file = new File([ph.blob], ph.name || 'foto.jpg', { type: ph.blob.type || 'image/jpeg' });
+      const p = await loadPhoto(file);
+      p.blob = ph.blob; p.name = ph.name; p.isMain = !!ph.isMain;
+      state.photos.push(p);
+    }
+    if (!state.photos.some((p) => p.isMain) && state.photos[0]) state.photos[0].isMain = true;
+    state.project = { id: rec.id, name: rec.name, createdAt: rec.createdAt, nameEdited: true };
+    Object.assign(state.settings, rec.settings || {});
+    state.tolerance = rec.tolerance ?? 40;
+    $('#tolerance').value = state.tolerance; $('#toleranceOut').textContent = String(state.tolerance); setRangeFill($('#tolerance'));
+    state.overrides = rec.overrides || []; state.manual = rec.manual || [];
+    syncWallInputs(); syncLevelStyle();
+    if (rec.spec) {
+      state.spec = rec.spec;
+      $$('#swatches .swatch').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.preset === rec.spec.presetId)));
+      $('#customColor').hidden = rec.spec.source !== 'sample';
+      if (rec.spec.source === 'sample') $('#customColor .cc-dot').style.background = rec.spec.hex;
+      busy(false);
+      await runDetection();
+    }
+    renderPhotoList(); renderStrip(); refreshEditorSource();
+    busy(false);
+    state.restoring = false;
+    const target = rec.stage && canEnter(rec.stage) ? rec.stage : state.spec ? 'holds' : 'photos';
+    goto(target);
+    setSaveState('Guardado en este dispositivo');
+    toast(`"${rec.name}" abierto.`, 'ok', 2500);
+  } catch (err) {
+    console.error(err);
+    toast('No se ha podido abrir el bloque guardado.', 'err');
+  } finally { busy(false); state.restoring = false; }
+}
+
+function newProject() {
+  $('#projectsModal').open && $('#projectsModal').close();
+  resetProjectState();
+  showApp();
+  goto('photos');
+}
+
+const fmtDate = (t) => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+function projectCard(p, current) {
+  const el = document.createElement('article');
+  el.className = 'pj-card' + (current ? ' current' : '');
+  el.innerHTML = `
+    <button class="pj-thumb" type="button" data-pj-open="${p.id}" aria-label="Abrir">${current ? '<span class="pj-badge">Abierto</span>' : ''}</button>
+    <div class="pj-info">
+      <input class="pj-name" data-pj-name="${p.id}" maxlength="60" aria-label="Nombre del bloque" />
+      <span class="pj-meta">${fmtDate(p.updatedAt)} · ${p.photos.length} foto${p.photos.length > 1 ? 's' : ''}${p.holdsCount ? ` · ${p.holdsCount} presas` : ''}${p.moves ? ` · ${p.moves} mov.` : ''}</span>
+      <div class="pj-actions">
+        <button class="btn btn-primary" type="button" data-pj-open="${p.id}">Abrir</button>
+        <button class="btn btn-soft" type="button" data-pj-export="${p.id}">Exportar</button>
+        <button class="btn btn-ghost" type="button" data-pj-del="${p.id}">Borrar</button>
+      </div>
+    </div>`;
+  el.querySelector('.pj-name').value = p.name;
+  if (p.thumb) el.querySelector('.pj-thumb').style.backgroundImage = `url(${p.thumb})`;
+  return el;
+}
+
+async function listProjects() {
+  try { return (await db.all('projects')).sort((a, b) => b.updatedAt - a.updatedAt); } catch (_) { return null; }
+}
+
+async function renderProjects() {
+  const grid = $('#projectGrid');
+  const list = await listProjects();
+  grid.innerHTML = '';
+  if (list === null) { grid.innerHTML = '<p class="pj-empty">Este navegador no permite guardar datos locales (¿modo privado?).</p>'; return; }
+  if (!list.length) grid.innerHTML = '<p class="pj-empty">Aún no tienes bloques guardados. Se guardan solos mientras trabajas.</p>';
+  for (const p of list) grid.appendChild(projectCard(p, state.project && state.project.id === p.id));
+  const info = await storageInfo();
+  $('#pjStorage').textContent = `${formatBytes(info.usage)} usados${info.quota ? ` de ${formatBytes(info.quota)}` : ''}${info.persisted ? ' · almacenamiento persistente' : ''}`;
+}
+
+async function renderSavedHome() {
+  const list = await listProjects();
+  const box = $('#savedHome');
+  if (!list || !list.length) { box.hidden = true; return; }
+  box.hidden = false;
+  const grid = $('#savedHomeGrid');
+  grid.innerHTML = '';
+  for (const p of list.slice(0, 4)) grid.appendChild(projectCard(p, false));
+}
+
+async function onProjectsClick(e) {
+  const open = e.target.closest('[data-pj-open]'), exp = e.target.closest('[data-pj-export]'), del = e.target.closest('[data-pj-del]');
+  if (open) openProject(open.dataset.pjOpen);
+  if (exp) {
+    const rec = await db.get('projects', exp.dataset.pjExport);
+    if (rec) {
+      const blob = await exportRecord('project', rec);
+      download(blob, `${rec.name.replace(/[^\p{L}\p{N} _.-]+/gu, ' ').replace(/\s+/g, ' ').trim() || 'bloque'}.beta3d`);
+    }
+  }
+  if (del) {
+    if (del.dataset.confirm !== '1') {
+      del.dataset.confirm = '1'; del.textContent = '¿Seguro?';
+      setTimeout(() => { del.dataset.confirm = ''; del.textContent = 'Borrar'; }, 3000);
+      return;
+    }
+    await db.del('projects', del.dataset.pjDel);
+    if (state.project && state.project.id === del.dataset.pjDel) state.project = null;
+    renderProjects(); renderSavedHome();
+    toast('Bloque borrado de este dispositivo.', 'info', 2200);
+  }
+}
+
+async function onProjectRename(e) {
+  const inp = e.target.closest('[data-pj-name]');
+  if (!inp) return;
+  const rec = await db.get('projects', inp.dataset.pjName);
+  if (!rec) return;
+  rec.name = inp.value.trim() || rec.name;
+  await db.put('projects', rec);
+  if (state.project && state.project.id === rec.id) { state.project.name = rec.name; state.project.nameEdited = true; }
+  renderSavedHome();
+}
+
+async function onImport(file) {
+  try {
+    const { kind, data } = await importFile(file);
+    if (kind === 'project') {
+      if (await db.get('projects', data.id)) data.id = uid('pj');
+      data.updatedAt = Date.now();
+      await db.put('projects', data);
+      toast(`Bloque "${data.name}" importado.`, 'ok');
+      renderProjects(); renderSavedHome();
+    } else {
+      if (await db.get('avatars', data.id)) data.id = uid('av');
+      await db.put('avatars', data);
+      toast(`Avatar "${data.name}" importado.`, 'ok');
+    }
+  } catch (err) { toast(err.message, 'err', 6000); }
+}
+
+// ---------------------------------------------------------------------------
+// Avatar
+// ---------------------------------------------------------------------------
+let studio = null;
+async function openAvatarStudio(edit = false) {
+  try {
+    if (!studio) {
+      const { AvatarStudio } = await import('./avatar/avatar-ui.js');
+      studio = new AvatarStudio({ onSave: (av) => applyAvatar(av, true), onUseGeneric: () => applyAvatar(null, true), toast });
+    }
+    await studio.open(edit ? state.avatar : null);
+  } catch (err) {
+    console.error(err);
+    toast('No se ha podido abrir el estudio de avatar.', 'err');
+  }
+}
+
+function applyAvatar(av, persist = false) {
+  state.avatar = av || null;
+  if (persist) db.meta('activeAvatar', av ? av.id : null).catch(() => {});
+  const card = $('#climberCard');
+  card.classList.toggle('active', !!av);
+  $('#ccName').textContent = av ? av.name : 'Escalador genérico';
+  $('#ccMeta').textContent = av ? `${(av.height * 100).toFixed(0)} cm · índice ${av.ape >= 0 ? '+' : ''}${av.ape} cm · medidas reales` : 'Proporciones medias';
+  $('#ccBtn').textContent = av ? 'Cambiar' : 'Crear mi avatar';
+  const ph = $('#ccAvatar');
+  ph.style.backgroundImage = av && av.thumb ? `url(${av.thumb})` : '';
+  ph.querySelector('svg').style.display = av && av.thumb ? 'none' : '';
+  $('#genericBody').hidden = !!av;
+  $('#genericHint').hidden = !!av;
+  if (persist) toast(av ? `Usando tu avatar "${av.name}".` : 'Usando el escalador genérico.', 'ok', 2500);
+  updateOverlay();
+  invalidateModel(true);
+}
+
+function syncLevelStyle() {
+  $$('[data-level]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.level === state.settings.level)));
+  $$('[data-style]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.style === state.settings.style)));
+}
+
+function bindV2() {
+  $('#projectGrid').addEventListener('click', onProjectsClick);
+  $('#savedHomeGrid').addEventListener('click', onProjectsClick);
+  $('#projectGrid').addEventListener('change', onProjectRename);
+  $('#savedHomeGrid').addEventListener('change', onProjectRename);
+  $('#importFile').addEventListener('change', (e) => { if (e.target.files[0]) onImport(e.target.files[0]); e.target.value = ''; });
+  $$('[data-level]').forEach((b) => b.addEventListener('click', () => { state.settings.level = b.dataset.level; syncLevelStyle(); invalidateModel(true); scheduleSave(); }));
+  $$('[data-style]').forEach((b) => b.addEventListener('click', () => { state.settings.style = b.dataset.style; syncLevelStyle(); invalidateModel(true); scheduleSave(); }));
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-action]');
+    if (!a) return;
+    const act = a.dataset.action;
+    if (act === 'projects') { renderProjects(); $('#projectsModal').showModal(); }
+    else if (act === 'new-project') newProject();
+    else if (act === 'avatar') openAvatarStudio(!!state.avatar && a.id === 'ccBtn');
+  });
+  window.addEventListener('beforeunload', () => { if (saveTimer) saveProject(); });
+}
+
+async function initStorage() {
+  try {
+    const id = await db.meta('activeAvatar');
+    if (id) { const av = await db.get('avatars', id); if (av) applyAvatar(av); }
+  } catch (_) { /* sin almacenamiento */ }
+  renderSavedHome();
+}
+
 // ---------------------------------------------------------------------------
 // Inicio
 // ---------------------------------------------------------------------------
 bindUI();
+bindV2();
 syncWallInputs();
+syncLevelStyle();
 updateStepper();
+initStorage();
 window.__beta3d = { state, goto, loadDemo, player, get scene() { return scene3d; }, get editor() { return editor; } };
 if (new URLSearchParams(location.search).has('demo')) loadDemo();

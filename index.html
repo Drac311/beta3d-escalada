@@ -43,6 +43,13 @@
     </nav>
 
     <div class="top-actions">
+      <span class="save-state" id="saveState" aria-live="polite" hidden></span>
+      <button class="icon-btn" type="button" data-action="projects" aria-label="Mis bloques guardados" title="Mis bloques (guardados en este dispositivo)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5Z" /></svg>
+      </button>
+      <button class="icon-btn" type="button" data-action="avatar" aria-label="Mi escalador" title="Mi escalador (avatar a partir de 4 fotos)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5" /><path d="M5 20.5c.6-3.8 3.4-6 7-6s6.4 2.2 7 6" /></svg>
+      </button>
       <button class="icon-btn" type="button" data-action="help" aria-label="Cómo funciona" title="Cómo funciona">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2" /><path d="M9.6 9.3a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.9-1.1 1.6v.6" /><circle cx="12" cy="16.9" r=".6" fill="currentColor" /></svg>
       </button>
@@ -69,8 +76,12 @@
         </div>
         <p class="privacy-note">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5.5c0 4.2 2.9 8 7 9.5 4.1-1.5 7-5.3 7-9.5V6Z" /></svg>
-          Todo se procesa en tu navegador. Tus fotos no se suben a ningún servidor.
+          Todo se procesa y se guarda en tu dispositivo. Tus fotos nunca se suben a ningún servidor.
         </p>
+        <button class="avatar-cta" type="button" data-action="avatar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5" /><path d="M5 20.5c.6-3.8 3.4-6 7-6s6.4 2.2 7 6" /></svg>
+          <span><b>Crea tu escalador 3D</b> con 4 fotos de tu cuerpo: el beta se calcula con tus medidas reales.</span>
+        </button>
       </div>
       <div class="hero-visual" aria-hidden="true">
         <div class="hero-card">
@@ -88,11 +99,19 @@
       </div>
     </div>
 
+    <section class="saved-home" id="savedHome" hidden>
+      <div class="saved-head">
+        <h2>Tus bloques guardados</h2>
+        <button class="btn btn-sm btn-ghost" type="button" data-action="projects">Ver todos</button>
+      </div>
+      <div class="project-grid" id="savedHomeGrid"></div>
+    </section>
+
     <div class="features">
       <article class="feature">
         <div class="f-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" /><circle cx="9" cy="11" r="2" /><path d="m21 16-5-5-7 8" /></svg></div>
         <h3>1 · Fotos desde varios ángulos</h3>
-        <p>Una foto frontal basta. Añade más (parte alta, laterales) y se alinean solas para completar las presas que no se ven.</p>
+        <p>Una foto frontal basta. Añade más (parte alta, laterales) y se alinean solas. Todo se guarda en tu dispositivo.</p>
       </article>
       <article class="feature">
         <div class="f-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 4.5 5 5L9 20H4v-5Z" /><path d="m12 7 5 5" /></svg></div>
@@ -107,7 +126,7 @@
       <article class="feature">
         <div class="f-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.5" r="2" /><path d="m9 21 2.5-6.5L14 16v5" /><path d="m7 11 3.5-3.5 4 1.5 3 3" /><path d="M11.5 14.5 10.5 8" /></svg></div>
         <h3>4 · Beta paso a paso</h3>
-        <p>Un escalador 3D con tus medidas resuelve el bloque: secuencia completa, consejos técnicos y animación que puedes pausar y girar.</p>
+        <p>Tu avatar 3D (creado con 4 fotos) resuelve el bloque: estáticos, lanzamientos, saltos, pies fuera, talones, rodillas, banderas… con consejos y animación.</p>
       </article>
     </div>
 
@@ -285,7 +304,13 @@
 
           <div class="divider"></div>
 
-          <div class="field two-col">
+          <div class="climber-card" id="climberCard">
+            <div class="cc-avatar" id="ccAvatar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5" /><path d="M5 20.5c.6-3.8 3.4-6 7-6s6.4 2.2 7 6" /></svg></div>
+            <div class="cc-info"><strong id="ccName">Escalador genérico</strong><span id="ccMeta">Proporciones medias</span></div>
+            <button class="btn btn-sm btn-soft" type="button" data-action="avatar" id="ccBtn">Crear mi avatar</button>
+          </div>
+
+          <div class="field two-col" id="genericBody">
             <div>
               <label class="field-row" for="climberHeight"><span class="field-label">Tu altura</span><output id="climberHeightOut">1.75 m</output></label>
               <input id="climberHeight" type="range" min="1.40" max="2.10" step="0.01" value="1.75" />
@@ -295,7 +320,25 @@
               <input id="ape" type="range" min="-10" max="15" step="1" value="0" />
             </div>
           </div>
-          <p class="hint">Índice de simio = envergadura − altura. Influye en el alcance y en el beta.</p>
+          <p class="hint" id="genericHint">Índice de simio = envergadura − altura. Influye en el alcance y en el beta.</p>
+
+          <div class="field">
+            <span class="field-label">Tu nivel</span>
+            <div class="segmented" role="radiogroup" aria-label="Nivel">
+              <button type="button" data-level="iniciacion" aria-pressed="false">Iniciación</button>
+              <button type="button" data-level="intermedio" aria-pressed="true">Intermedio</button>
+              <button type="button" data-level="avanzado" aria-pressed="false">Avanzado</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field-label">Estilo del beta</span>
+            <div class="segmented" role="radiogroup" aria-label="Estilo">
+              <button type="button" data-style="estatico" aria-pressed="false">Estático</button>
+              <button type="button" data-style="natural" aria-pressed="true">Natural</button>
+              <button type="button" data-style="dinamico" aria-pressed="false">Dinámico</button>
+            </div>
+            <p class="hint">El nivel limita saltos, lanzamientos y campus; el estilo decide cuándo preferirlos.</p>
+          </div>
 
           <div class="field">
             <span class="field-label">Pies</span>
@@ -447,8 +490,9 @@
           <li><b>Detección por color.</b> Cada píxel se compara con el color elegido en el espacio CIELAB/LCh (robusto a sombras). Una limpieza morfológica y el análisis de regiones conexas separan cada presa.</li>
           <li><b>Varias fotos.</b> Las presas de cada foto se emparejan con las de la principal mediante RANSAC y una homografía. Se combinan en una sola vista y se compone una textura panorámica.</li>
           <li><b>Modelo 3D.</b> Las presas se colocan sobre un muro con la inclinación indicada, con volumen proyectado desde la foto. Opcionalmente, una red neuronal de profundidad estima el relieve.</li>
-          <li><b>Beta.</b> Un planificador A* busca la secuencia de movimientos (una extremidad cada vez) que lleva de la salida al top, comprobando el alcance real con un modelo de cuerpo según tu altura y envergadura. Penaliza posturas forzadas, cruces y movimientos largos.</li>
-          <li><b>Animación.</b> Cinemática inversa de dos huesos para brazos y piernas, con transferencia de peso antes de cada movimiento.</li>
+          <li><b>Beta.</b> Un planificador A* busca la secuencia desde la colchoneta hasta el top, comprobando el alcance real con tu cuerpo. Considera movimientos estáticos, lanzamientos, saltos con dos manos (dinos), salidas saltando, pies fuera, campus, cruces, junta manos y reajustes, y reconoce talones, puntas, rodillas adentro, banderas, laterales, invertidos, gastones, bloqueos, oposiciones y riesgo de puerta.</li>
+          <li><b>Tu avatar.</b> Con 4 fotos (frente, espalda y perfiles) se detectan tus articulaciones (MediaPipe) y tu silueta para medir brazos, piernas, torso y volumen, y copiar los colores de tu ropa.</li>
+          <li><b>Guardado.</b> Bloques y avatares se guardan en tu navegador (IndexedDB). Nada sale del dispositivo.</li>
         </ol>
         <h3>Atajos</h3>
         <ul class="kbd-list">
@@ -460,6 +504,84 @@
         <p class="hint">El beta es una propuesta orientativa calculada a partir de geometría: no conoce el tipo de agarre de cada presa. Úsalo como punto de partida y escala siempre con seguridad.</p>
       </div>
     </form>
+  </dialog>
+
+  <dialog class="modal wide" id="avatarModal" aria-labelledby="avTitle">
+    <header>
+      <h2 id="avTitle">Tu escalador 3D</h2>
+      <button class="icon-btn" type="button" onclick="this.closest('dialog').close()" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
+    </header>
+    <div class="modal-body av-body">
+      <div class="av-left">
+        <p class="av-intro">Hazte 4 fotos de cuerpo entero, de pie, con ropa ajustada, <b>brazos un poco separados del cuerpo</b> y fondo liso. Todo se procesa y se guarda <b>sólo en este dispositivo</b>.</p>
+        <div class="av-list" id="avList" hidden></div>
+        <div class="av-slots">
+          <div class="av-slot" data-av-slot="front"><label><input type="file" accept="image/*" capture="environment" class="visually-hidden" /><img alt="" hidden /><svg viewBox="0 0 40 60" class="av-sil"><circle cx="20" cy="8" r="5.5"/><path d="M12 17h16l3 18-4 1-2-10-1 32h-5l-1-24-1 24h-5l-1-32-2 10-4-1Z"/></svg><span class="av-label">Frente</span><span class="av-state">Necesaria</span></label></div>
+          <div class="av-slot" data-av-slot="back"><label><input type="file" accept="image/*" capture="environment" class="visually-hidden" /><img alt="" hidden /><svg viewBox="0 0 40 60" class="av-sil"><circle cx="20" cy="8" r="5.5"/><path d="M12 17h16l3 18-4 1-2-10-1 32h-5l-1-24-1 24h-5l-1-32-2 10-4-1Z"/></svg><span class="av-label">Espalda</span><span class="av-state">Opcional</span></label></div>
+          <div class="av-slot" data-av-slot="left"><label><input type="file" accept="image/*" capture="environment" class="visually-hidden" /><img alt="" hidden /><svg viewBox="0 0 40 60" class="av-sil"><circle cx="19" cy="8" r="5.5"/><path d="M15 16h8l2 20-3 1-1 22h-4l-1-22-2-1Z"/></svg><span class="av-label">Perfil izq.</span><span class="av-state">Opcional</span></label></div>
+          <div class="av-slot" data-av-slot="right"><label><input type="file" accept="image/*" capture="environment" class="visually-hidden" /><img alt="" hidden /><svg viewBox="0 0 40 60" class="av-sil"><circle cx="21" cy="8" r="5.5"/><path d="M17 16h8l2 20-3 1-1 22h-4l-1-22-2-1Z"/></svg><span class="av-label">Perfil der.</span><span class="av-state">Opcional</span></label></div>
+        </div>
+        <div class="av-editor-head">
+          <span class="field-label">Puntos del cuerpo <span id="avViewName" class="muted"></span></span>
+          <div class="av-editor-tools">
+            <label class="switch sm"><input type="checkbox" id="avShowMask" checked /><span></span>Silueta</label>
+            <label class="switch sm"><input type="checkbox" id="avUseAI" checked /><span></span>IA de pose</label>
+            <button class="btn btn-sm btn-ghost" type="button" id="avRedetect" disabled>Detectar de nuevo</button>
+          </div>
+        </div>
+        <div class="av-editor">
+          <canvas id="avEditor"></canvas>
+          <p class="av-empty" id="avEditorEmpty">Sube la foto de frente para empezar. Después podrás arrastrar los puntos para afinarlos.</p>
+        </div>
+        <p class="av-status" id="avStatus" hidden></p>
+      </div>
+      <div class="av-right">
+        <div class="field two-col">
+          <div><label class="field-label" for="avName">Nombre</label><input class="text-input" id="avName" maxlength="40" value="Yo" /></div>
+          <div><label class="field-label" for="avHeight">Altura (cm)</label><input class="text-input" id="avHeight" type="number" min="120" max="220" value="175" inputmode="numeric" /></div>
+        </div>
+        <div class="av-preview empty" id="avPreview">
+          <canvas id="avPreviewCanvas" aria-label="Vista previa de tu avatar"></canvas>
+          <span class="av-preview-empty">Aquí verás tu avatar</span>
+        </div>
+        <div class="av-measures" id="avMeasures"></div>
+        <div class="av-colors" id="avColors">
+          <label><input type="color" data-color="skin" value="#d9a98a" />Piel</label>
+          <label><input type="color" data-color="hair" value="#2a2420" />Pelo</label>
+          <label><input type="color" data-color="top" value="#2f7cf6" />Camiseta</label>
+          <label><input type="color" data-color="bottom" value="#2b313c" />Pantalón</label>
+          <label><input type="color" data-color="shoes" value="#1b1f27" />Gatos</label>
+          <label class="sel">Mangas<select data-color="sleeves"><option value="none">Sin mangas</option><option value="short">Cortas</option><option value="long">Largas</option></select></label>
+          <label class="sel">Piernas<select data-color="legs"><option value="short">Pantalón corto</option><option value="long">Pantalón largo</option></select></label>
+        </div>
+        <label class="switch sm"><input type="checkbox" id="avSavePhotos" /><span></span>Guardar también las fotos (en este dispositivo) para reajustar más tarde</label>
+      </div>
+    </div>
+    <footer class="modal-foot">
+      <button class="btn btn-ghost" type="button" id="avGeneric">Usar escalador genérico</button>
+      <button class="btn btn-primary" type="button" id="avSave" disabled>Guardar y usar mi avatar</button>
+    </footer>
+  </dialog>
+
+  <dialog class="modal wide" id="projectsModal" aria-labelledby="pjTitle">
+    <header>
+      <h2 id="pjTitle">Mis bloques</h2>
+      <button class="icon-btn" type="button" onclick="this.closest('dialog').close()" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
+    </header>
+    <div class="modal-body">
+      <div class="pj-toolbar">
+        <button class="btn btn-sm btn-primary" type="button" data-action="new-project">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>Nuevo bloque
+        </button>
+        <label class="btn btn-sm btn-soft" for="importFile">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4" /><path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16" /></svg>Importar archivo
+        </label>
+        <input id="importFile" class="visually-hidden" type="file" accept=".beta3d,.json,application/json" />
+        <span class="pj-storage" id="pjStorage"></span>
+      </div>
+      <div class="project-grid" id="projectGrid"></div>
+      <p class="hint">Los bloques y avatares se guardan sólo en este navegador (IndexedDB). Usa "Exportar" para hacer una copia en un archivo o pasarlos a otro dispositivo tú mismo.</p>
+    </div>
   </dialog>
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
